@@ -1,0 +1,189 @@
+{
+  "entities": {
+    "UserHydrationProfile": {
+      "title": "UserHydrationProfile",
+      "description": "Shared daily hydration summary and partner invite code for a signed-in user.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the profile owner."
+        },
+        "displayName": {
+          "type": "string",
+          "description": "User's display name shown to a paired partner."
+        },
+        "pairCode": {
+          "type": "string",
+          "description": "6-character uppercase alphanumeric invite code."
+        },
+        "dailyGoalMl": {
+          "type": "integer",
+          "description": "User's daily hydration goal in milliliters."
+        },
+        "todayEpochDay": {
+          "type": "integer",
+          "description": "Local calendar epoch day corresponding to todayTotalMl."
+        },
+        "todayTotalMl": {
+          "type": "integer",
+          "description": "Total water intake logged for todayEpochDay in milliliters."
+        },
+        "currentStreak": {
+          "type": "integer",
+          "description": "Current consecutive days meeting the daily hydration goal."
+        },
+        "lastDrinkAmountMl": {
+          "type": "integer",
+          "description": "Optional volume in milliliters of the most recent logged drink."
+        },
+        "lastDrinkType": {
+          "type": "string",
+          "enum": ["WATER", "SPARKLING", "HERBAL_TEA", "ELECTROLYTE"],
+          "description": "Optional beverage category of the most recent logged drink."
+        },
+        "lastDrinkAtMillis": {
+          "type": "integer",
+          "description": "Optional epoch millisecond timestamp of the most recent logged drink."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when profile was created (clients submit FieldValue.serverTimestamp())."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of the latest profile update (clients submit FieldValue.serverTimestamp())."
+        }
+      },
+      "required": [
+        "userId",
+        "displayName",
+        "pairCode",
+        "dailyGoalMl",
+        "todayEpochDay",
+        "todayTotalMl",
+        "currentStreak",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "PairCodeRecord": {
+      "title": "PairCodeRecord",
+      "description": "Invite code lookup record mapping a 6-character code to a user's UID.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the code owner."
+        },
+        "displayName": {
+          "type": "string",
+          "description": "Display name shown when resolving an invite code."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when code was registered (clients submit FieldValue.serverTimestamp())."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when code was updated (clients submit FieldValue.serverTimestamp())."
+        }
+      },
+      "required": ["userId", "displayName", "createdAt", "updatedAt"]
+    },
+    "PartnerPairing": {
+      "title": "PartnerPairing",
+      "description": "Active two-user hydration pairing document.",
+      "type": "object",
+      "properties": {
+        "memberUids": {
+          "type": "array",
+          "description": "Exactly two distinct Firebase Auth UIDs belonging to the pair."
+        },
+        "createdBy": {
+          "type": "string",
+          "description": "UID of the user who initiated the pairing."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the pairing was created (clients submit FieldValue.serverTimestamp())."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the pairing was updated (clients submit FieldValue.serverTimestamp())."
+        }
+      },
+      "required": ["memberUids", "createdBy", "createdAt", "updatedAt"]
+    },
+    "SharedIntakeLog": {
+      "title": "SharedIntakeLog",
+      "description": "Individual drink intake entry shared with a paired partner.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "UID of the user who logged the drink."
+        },
+        "memberUids": {
+          "type": "array",
+          "description": "Denormalized pair member UIDs for secure list queries."
+        },
+        "amountMl": {
+          "type": "integer",
+          "description": "Drink volume in milliliters."
+        },
+        "drinkType": {
+          "type": "string",
+          "enum": ["WATER", "SPARKLING", "HERBAL_TEA", "ELECTROLYTE"],
+          "description": "Beverage category."
+        },
+        "dateEpochDay": {
+          "type": "integer",
+          "description": "Local calendar epoch day of the logged drink."
+        },
+        "loggedAtMillis": {
+          "type": "integer",
+          "description": "Epoch millisecond timestamp when the drink was logged."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when entry was synced (clients submit FieldValue.serverTimestamp())."
+        }
+      },
+      "required": [
+        "userId",
+        "memberUids",
+        "amountMl",
+        "drinkType",
+        "dateEpochDay",
+        "loggedAtMillis",
+        "createdAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserHydrationProfile" },
+      "description": "Owner-writable hydration summary readable by the owner or their active paired partner."
+    },
+    "/pairCodes/{code}": {
+      "schema": { "$ref": "#/entities/PairCodeRecord" },
+      "description": "Single-document lookup mapping 6-character invite codes to user IDs."
+    },
+    "/pairings/{pairId}": {
+      "schema": { "$ref": "#/entities/PartnerPairing" },
+      "description": "Two-member partner link documents keyed deterministically by sorted UIDs."
+    },
+    "/pairings/{pairId}/intake_logs/{entryId}": {
+      "schema": { "$ref": "#/entities/SharedIntakeLog" },
+      "description": "Shared daily drink logs visible to both members of the pairing."
+    }
+  }
+}

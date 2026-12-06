@@ -3,8 +3,44 @@
 
     <!-- Navigation -->
     <string name="nav_today">Today</string>
+    <string name="nav_partner">Partner</string>
     <string name="nav_history">History</string>
     <string name="nav_settings">Settings</string>
+
+    <!-- Auth Screen -->
+    <string name="auth_subtitle">Calm daily hydration tracking with live partner sync.</string>
+    <string name="auth_partner_feature_note">Sign in with Google to link with a partner and see each other\'s water intake in real time.</string>
+    <string name="auth_sign_in_google">Sign in with Google</string>
+    <string name="auth_signing_in">Signing in…</string>
+
+    <!-- Partner Screen -->
+    <string name="partner_title">Hydration Partner</string>
+    <string name="partner_subtitle">Share daily progress together</string>
+    <string name="partner_your_code_title">Your Invite Code</string>
+    <string name="partner_your_code_desc">Share this 6-character code with your partner so they can pair with you.</string>
+    <string name="partner_copy_code">Copy Code</string>
+    <string name="partner_share_code">Share</string>
+    <string name="partner_code_copied">Invite code copied</string>
+    <string name="partner_share_message_format">Join me on Dewdrop to track our daily water intake together! My partner code is: %1$s</string>
+    <string name="partner_connect_title">Pair with a Partner</string>
+    <string name="partner_connect_desc">Enter your partner\'s 6-character invite code to see their water intake live.</string>
+    <string name="partner_code_hint">6-character code</string>
+    <string name="partner_connect_button">Connect Partner</string>
+    <string name="partner_unpair_button">Unpair</string>
+    <string name="partner_unpair_confirm_title">Unpair from %1$s?</string>
+    <string name="partner_unpair_confirm_body">You will stop seeing each other\'s daily hydration progress. You can pair again anytime with an invite code.</string>
+    <string name="partner_paired_badge">Paired</string>
+    <string name="partner_comparison_title">Today Together</string>
+    <string name="partner_you_label">You</string>
+    <string name="partner_drinks_today_title">%1$s\'s Drinks Today</string>
+    <string name="partner_drinks_empty_format">%1$s hasn\'t logged any water yet today.</string>
+    <string name="partner_last_sip_format">Last sip: %1$s %2$s · %3$s</string>
+    <string name="partner_waiting_sync">Syncing partner profile…</string>
+
+    <!-- Account Settings -->
+    <string name="account_title">Account &amp; Sync</string>
+    <string name="account_desc">Signed in for live partner hydration sharing.</string>
+    <string name="account_sign_out">Sign Out</string>
 
     <!-- Today Screen -->
     <string name="today_subtitle">Daily Hydration</string>

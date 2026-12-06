@@ -16,9 +16,11 @@ import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.BarChart
+import androidx.compose.material.icons.outlined.Group
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.WaterDrop
 import androidx.compose.material.icons.rounded.BarChart
+import androidx.compose.material.icons.rounded.Group
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.WaterDrop
 import androidx.compose.material3.Icon
@@ -37,33 +39,51 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.credentials.CredentialManager
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.ViewModelProvider.AndroidViewModelFactory.Companion.APPLICATION_KEY
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.lifecycle.viewmodel.initializer
+import androidx.lifecycle.viewmodel.viewModelFactory
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import com.example.auth.authStateFlow
+import com.example.auth.signOutFromFirebase
 import com.example.data.model.VolumeUnit
+import com.example.data.repository.PartnerRepository
 import com.example.ui.HydrationUiEvent
 import com.example.ui.HydrationViewModel
+import com.example.ui.PartnerViewModel
+import com.example.ui.screens.AuthScreen
 import com.example.ui.screens.HistoryScreen
+import com.example.ui.screens.PartnerScreen
 import com.example.ui.screens.SettingsScreen
 import com.example.ui.screens.TodayScreen
 import com.example.ui.theme.DewdropTheme
+import com.google.firebase.Firebase
+import com.google.firebase.auth.FirebaseUser
+import com.google.firebase.auth.auth
+import com.google.firebase.firestore.FirebaseFirestore
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.launch
 
 const val ROUTE_TODAY = "today"
+const val ROUTE_PARTNER = "partner"
 const val ROUTE_HISTORY = "history"
 const val ROUTE_SETTINGS = "settings"
 
@@ -82,6 +102,13 @@ private val topLevelDestinations = listOf(
         selectedIcon = Icons.Rounded.WaterDrop,
         unselectedIcon = Icons.Outlined.WaterDrop,
         testTag = "nav_today"
+    ),
+    TopLevelDestination(
+        route = ROUTE_PARTNER,
+        labelRes = R.string.nav_partner,
+        selectedIcon = Icons.Rounded.Group,
+        unselectedIcon = Icons.Outlined.Group,
+        testTag = "nav_partner"
     ),
     TopLevelDestination(
         route = ROUTE_HISTORY,
@@ -105,44 +132,121 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         setContent {
             DewdropTheme {
-                DewdropApp()
+                AppNavigation()
             }
         }
     }
 }
 
 @Composable
-fun DewdropApp(
-    viewModel: HydrationViewModel = viewModel()
+fun AppNavigation() {
+    val auth = Firebase.auth
+    val currentUser by auth.authStateFlow().collectAsStateWithLifecycle(initialValue = auth.currentUser)
+    val user = currentUser
+
+    if (user == null) {
+        AuthScreen(onAuthSuccess = {})
+    } else {
+        key(user.uid) {
+            DewdropAuthenticatedApp(currentUser = user)
+        }
+    }
+}
+
+@Composable
+fun DewdropAuthenticatedApp(
+    currentUser: FirebaseUser
 ) {
-    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val currentUserId = currentUser.uid
+    val displayName = currentUser.displayName?.takeIf { it.isNotBlank() } ?: "Dewdrop User"
+
+    val hydrationViewModel: HydrationViewModel = viewModel(
+        key = "hydration_$currentUserId",
+        factory = viewModelFactory {
+            initializer {
+                val app = checkNotNull(this[APPLICATION_KEY])
+                HydrationViewModel(app)
+            }
+        }
+    )
+
+    val partnerViewModel: PartnerViewModel = viewModel(
+        key = "partner_$currentUserId",
+        factory = viewModelFactory {
+            initializer {
+                val app = checkNotNull(this[APPLICATION_KEY])
+                val databaseId = app.getString(R.string.firestore_database_id)
+                val db = FirebaseFirestore.getInstance(databaseId)
+                PartnerViewModel(
+                    repository = PartnerRepository(db),
+                    currentUserId = currentUserId,
+                    currentDisplayName = displayName
+                )
+            }
+        }
+    )
+
+    val uiState by hydrationViewModel.uiState.collectAsStateWithLifecycle()
+    val partnerState by partnerViewModel.uiState.collectAsStateWithLifecycle()
     val navController = rememberNavController()
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = backStackEntry?.destination?.route ?: ROUTE_TODAY
     val snackbarHostState = remember { SnackbarHostState() }
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val credentialManager = remember(context) { CredentialManager.create(context) }
 
     // Refresh local calendar day when returning to foreground
     val lifecycleOwner = LocalLifecycleOwner.current
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_RESUME) {
-                viewModel.refreshCurrentDay()
+                hydrationViewModel.refreshCurrentDay()
             }
         }
         lifecycleOwner.lifecycle.addObserver(observer)
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
 
-    // One-shot events -> Snackbars with Undo support
-    LaunchedEffect(viewModel) {
-        viewModel.events.collectLatest { event ->
+    // Sync local daily hydration summary to Firestore for partner visibility
+    LaunchedEffect(
+        uiState.isLoading,
+        uiState.dailyGoalMl,
+        uiState.todayEpochDay,
+        uiState.todayTotalMl,
+        uiState.currentStreak,
+        uiState.todayEntries.firstOrNull()?.id
+    ) {
+        if (!uiState.isLoading) {
+            partnerViewModel.syncFromLocalHydration(
+                dailyGoalMl = uiState.dailyGoalMl,
+                todayEpochDay = uiState.todayEpochDay,
+                todayTotalMl = uiState.todayTotalMl,
+                currentStreak = uiState.currentStreak,
+                latestEntry = uiState.todayEntries.firstOrNull()
+            )
+        }
+    }
+
+    // Surface partner pairing/unpairing status toast
+    LaunchedEffect(partnerState.statusMessage) {
+        val message = partnerState.statusMessage
+        if (!message.isNullOrBlank()) {
+            snackbarHostState.showSnackbar(message = message, duration = SnackbarDuration.Short)
+            partnerViewModel.clearFeedback()
+        }
+    }
+
+    // One-shot hydration events -> Snackbars with Undo + shared partner log sync
+    LaunchedEffect(hydrationViewModel, partnerViewModel) {
+        hydrationViewModel.events.collectLatest { event ->
             snackbarHostState.currentSnackbarData?.dismiss()
             when (event) {
                 is HydrationUiEvent.EntryAdded -> {
+                    partnerViewModel.onLocalEntryAdded(event.entry)
                     val formatted = VolumeUnit.formatWithUnit(
                         event.entry.amountMl,
-                        uiState.volumeUnit
+                        hydrationViewModel.uiState.value.volumeUnit
                     )
                     val result = snackbarHostState.showSnackbar(
                         message = context.getString(R.string.snackbar_added_format, formatted),
@@ -150,14 +254,15 @@ fun DewdropApp(
                         duration = SnackbarDuration.Short
                     )
                     if (result == SnackbarResult.ActionPerformed) {
-                        viewModel.deleteEntry(event.entry)
+                        hydrationViewModel.deleteEntry(event.entry)
                     }
                 }
 
                 is HydrationUiEvent.EntryDeleted -> {
+                    partnerViewModel.onLocalEntryDeleted(event.entry.id)
                     val formatted = VolumeUnit.formatWithUnit(
                         event.entry.amountMl,
-                        uiState.volumeUnit
+                        hydrationViewModel.uiState.value.volumeUnit
                     )
                     val result = snackbarHostState.showSnackbar(
                         message = context.getString(R.string.snackbar_deleted_format, formatted),
@@ -165,7 +270,8 @@ fun DewdropApp(
                         duration = SnackbarDuration.Short
                     )
                     if (result == SnackbarResult.ActionPerformed) {
-                        viewModel.restoreEntry(event.entry)
+                        hydrationViewModel.restoreEntry(event.entry)
+                        partnerViewModel.onLocalEntryAdded(event.entry)
                     }
                 }
 
@@ -252,7 +358,11 @@ fun DewdropApp(
                     }
                 }
 
-                Box(modifier = Modifier.weight(1f).fillMaxSize()) {
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxSize()
+                ) {
                     NavHost(
                         navController = navController,
                         startDestination = ROUTE_TODAY,
@@ -261,27 +371,52 @@ fun DewdropApp(
                         composable(ROUTE_TODAY) {
                             TodayScreen(
                                 uiState = uiState,
-                                onAddIntake = viewModel::addIntake,
-                                onDeleteEntry = viewModel::deleteEntry,
-                                onToggleUnit = viewModel::setVolumeUnit
+                                onAddIntake = hydrationViewModel::addIntake,
+                                onDeleteEntry = hydrationViewModel::deleteEntry,
+                                onToggleUnit = hydrationViewModel::setVolumeUnit
+                            )
+                        }
+                        composable(ROUTE_PARTNER) {
+                            PartnerScreen(
+                                hydrationState = uiState,
+                                partnerState = partnerState,
+                                onPairWithCode = { code ->
+                                    partnerViewModel.pairWithCode(code, uiState.todayEntries)
+                                },
+                                onUnpair = partnerViewModel::unpair,
+                                onCopyFeedback = {
+                                    scope.launch {
+                                        snackbarHostState.showSnackbar(
+                                            message = context.getString(R.string.partner_code_copied),
+                                            duration = SnackbarDuration.Short
+                                        )
+                                    }
+                                }
                             )
                         }
                         composable(ROUTE_HISTORY) {
                             HistoryScreen(
                                 uiState = uiState,
-                                onSelectDay = viewModel::selectHistoryDay,
-                                onDeleteEntry = viewModel::deleteEntry
+                                onSelectDay = hydrationViewModel::selectHistoryDay,
+                                onDeleteEntry = hydrationViewModel::deleteEntry
                             )
                         }
                         composable(ROUTE_SETTINGS) {
                             SettingsScreen(
                                 uiState = uiState,
-                                onSetDailyGoalMl = viewModel::setDailyGoalMl,
-                                onSetVolumeUnit = viewModel::setVolumeUnit,
-                                onSetRemindersEnabled = viewModel::setRemindersEnabled,
-                                onSetReminderInterval = viewModel::setReminderIntervalMinutes,
-                                onSetReminderWindow = viewModel::setReminderWindow,
-                                onSendTestNotification = viewModel::sendTestNotification
+                                accountDisplayName = displayName,
+                                onSetDailyGoalMl = hydrationViewModel::setDailyGoalMl,
+                                onSetVolumeUnit = hydrationViewModel::setVolumeUnit,
+                                onSetRemindersEnabled = hydrationViewModel::setRemindersEnabled,
+                                onSetReminderInterval = hydrationViewModel::setReminderIntervalMinutes,
+                                onSetReminderWindow = hydrationViewModel::setReminderWindow,
+                                onSendTestNotification = hydrationViewModel::sendTestNotification,
+                                onSignOut = {
+                                    signOutFromFirebase(
+                                        credentialManager = credentialManager,
+                                        scope = scope
+                                    )
+                                }
                             )
                         }
                     }

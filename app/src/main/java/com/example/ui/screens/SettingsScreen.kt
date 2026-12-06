@@ -28,6 +28,8 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.Logout
+import androidx.compose.material.icons.rounded.AccountCircle
 import androidx.compose.material.icons.rounded.NotificationsActive
 import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material.icons.rounded.Straighten
@@ -84,12 +86,14 @@ private enum class EditingWindowBound {
 @Composable
 fun SettingsScreen(
     uiState: HydrationUiState,
+    accountDisplayName: String,
     onSetDailyGoalMl: (Int) -> Unit,
     onSetVolumeUnit: (VolumeUnit) -> Unit,
     onSetRemindersEnabled: (Boolean) -> Unit,
     onSetReminderInterval: (Int) -> Unit,
     onSetReminderWindow: (startMinutes: Int, endMinutes: Int) -> Unit,
     onSendTestNotification: () -> Unit,
+    onSignOut: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -395,6 +399,42 @@ fun SettingsScreen(
                         )
                         Spacer(modifier = Modifier.width(8.dp))
                         Text(stringResource(R.string.reminders_test_button))
+                    }
+                }
+            }
+
+            // Account & Sync Card
+            item {
+                SettingsSectionCard(
+                    title = stringResource(R.string.account_title),
+                    subtitle = stringResource(R.string.account_desc),
+                    icon = Icons.Rounded.AccountCircle
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = accountDisplayName,
+                            style = MaterialTheme.typography.titleMedium,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            modifier = Modifier.weight(1f)
+                        )
+                        OutlinedButton(
+                            onClick = onSignOut,
+                            modifier = Modifier
+                                .minimumInteractiveComponentSize()
+                                .testTag("sign_out_button")
+                        ) {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Rounded.Logout,
+                                contentDescription = null,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text(stringResource(R.string.account_sign_out))
+                        }
                     }
                 }
             }

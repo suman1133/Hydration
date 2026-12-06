@@ -1,0 +1,195 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global safety net: deny everything by default
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidPairCode(code) {
+      return code is string && code.size() == 6 && code.matches('^[A-Z0-9]{6}$');
+    }
+
+    function pairDocId(uidA, uidB) {
+      return uidA < uidB ? uidA + '_' + uidB : uidB + '_' + uidA;
+    }
+
+    function isPairedWith(targetUserId) {
+      return isValidId(targetUserId) &&
+             targetUserId != request.auth.uid &&
+             exists(/databases/$(database)/documents/pairings/$(pairDocId(request.auth.uid, targetUserId)));
+    }
+
+    function isValidDrinkType(value) {
+      return value is string && value in ['WATER', 'SPARKLING', 'HERBAL_TEA', 'ELECTROLYTE'];
+    }
+
+    function isValidUserHydrationProfile(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 60 &&
+             isValidPairCode(data.pairCode) &&
+             data.dailyGoalMl is int && data.dailyGoalMl >= 1000 && data.dailyGoalMl <= 10000 &&
+             data.todayEpochDay is int && data.todayEpochDay >= 0 &&
+             data.todayTotalMl is int && data.todayTotalMl >= 0 && data.todayTotalMl <= 50000 &&
+             data.currentStreak is int && data.currentStreak >= 0 && data.currentStreak <= 3650 &&
+             (!('lastDrinkAmountMl' in data) || (data.lastDrinkAmountMl is int && data.lastDrinkAmountMl >= 1 && data.lastDrinkAmountMl <= 5000)) &&
+             (!('lastDrinkType' in data) || isValidDrinkType(data.lastDrinkType)) &&
+             (!('lastDrinkAtMillis' in data) || (data.lastDrinkAtMillis is int && data.lastDrinkAtMillis >= 0));
+    }
+
+    function isValidPairCodeRecord(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 60;
+    }
+
+    function isValidPairing(pairId, data) {
+      return data.memberUids is list &&
+             data.memberUids.size() == 2 &&
+             data.memberUids[0] is string && isValidId(data.memberUids[0]) &&
+             data.memberUids[1] is string && isValidId(data.memberUids[1]) &&
+             data.memberUids[0] != data.memberUids[1] &&
+             pairId == pairDocId(data.memberUids[0], data.memberUids[1]) &&
+             data.createdBy is string && isValidId(data.createdBy);
+    }
+
+    function otherMemberUid(data) {
+      return data.memberUids[0] == request.auth.uid ? data.memberUids[1] : data.memberUids[0];
+    }
+
+    function isValidSharedIntakeLog(data) {
+      return data.userId is string && isValidId(data.userId) &&
+             data.memberUids is list && data.memberUids.size() == 2 &&
+             data.memberUids[0] is string && data.memberUids[1] is string &&
+             data.amountMl is int && data.amountMl >= 10 && data.amountMl <= 5000 &&
+             isValidDrinkType(data.drinkType) &&
+             data.dateEpochDay is int && data.dateEpochDay >= 0 &&
+             data.loggedAtMillis is int && data.loggedAtMillis >= 0;
+    }
+
+    match /users/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && (
+        request.auth.uid == userId || isPairedWith(userId)
+      );
+
+      allow list: if isSignedIn() && resource.data.userId == request.auth.uid;
+
+      allow create: if isSignedIn() &&
+                       isValidId(userId) &&
+                       request.auth.uid == userId &&
+                       incoming().userId == request.auth.uid &&
+                       incoming().keys().hasAll(['userId', 'displayName', 'pairCode', 'dailyGoalMl', 'todayEpochDay', 'todayTotalMl', 'currentStreak', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'displayName', 'pairCode', 'dailyGoalMl', 'todayEpochDay', 'todayTotalMl', 'currentStreak', 'lastDrinkAmountMl', 'lastDrinkType', 'lastDrinkAtMillis', 'createdAt', 'updatedAt']) &&
+                       incoming().createdAt is timestamp && incoming().createdAt <= request.time &&
+                       incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+                       isValidUserHydrationProfile(incoming());
+
+      allow update: if isSignedIn() &&
+                       isValidId(userId) &&
+                       request.auth.uid == userId &&
+                       isValidUserHydrationProfile(incoming()) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+                       incoming().diff(existing()).affectedKeys().hasOnly([
+                         'displayName',
+                         'pairCode',
+                         'dailyGoalMl',
+                         'todayEpochDay',
+                         'todayTotalMl',
+                         'currentStreak',
+                         'lastDrinkAmountMl',
+                         'lastDrinkType',
+                         'lastDrinkAtMillis',
+                         'updatedAt'
+                       ]);
+
+      allow delete: if isSignedIn() && isValidId(userId) && request.auth.uid == userId;
+    }
+
+    match /pairCodes/{code} {
+      allow get: if isSignedIn() && isValidPairCode(code);
+
+      allow list: if false;
+
+      allow create: if isSignedIn() &&
+                       isValidPairCode(code) &&
+                       incoming().userId == request.auth.uid &&
+                       incoming().keys().hasAll(['userId', 'displayName', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'displayName', 'createdAt', 'updatedAt']) &&
+                       incoming().createdAt is timestamp && incoming().createdAt <= request.time &&
+                       incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+                       isValidPairCodeRecord(incoming());
+
+      allow update: if isSignedIn() &&
+                       isValidPairCode(code) &&
+                       existing().userId == request.auth.uid &&
+                       isValidPairCodeRecord(incoming()) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'updatedAt']);
+
+      allow delete: if isSignedIn() && isValidPairCode(code) && existing().userId == request.auth.uid;
+    }
+
+    match /pairings/{pairId} {
+      allow get: if isSignedIn() && isValidId(pairId) && request.auth.uid in existing().memberUids;
+
+      allow list: if isSignedIn() && request.auth.uid in resource.data.memberUids;
+
+      allow create: if isSignedIn() &&
+                       isValidId(pairId) &&
+                       incoming().createdBy == request.auth.uid &&
+                       request.auth.uid in incoming().memberUids &&
+                       incoming().keys().hasAll(['memberUids', 'createdBy', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['memberUids', 'createdBy', 'createdAt', 'updatedAt']) &&
+                       incoming().createdAt is timestamp && incoming().createdAt <= request.time &&
+                       incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+                       isValidPairing(pairId, incoming()) &&
+                       exists(/databases/$(database)/documents/users/$(otherMemberUid(incoming())));
+
+      allow update: if false;
+
+      allow delete: if isSignedIn() && isValidId(pairId) && request.auth.uid in existing().memberUids;
+
+      match /intake_logs/{entryId} {
+        allow get: if isSignedIn() && isValidId(pairId) && isValidId(entryId) && request.auth.uid in existing().memberUids;
+
+        allow list: if isSignedIn() && request.auth.uid in resource.data.memberUids;
+
+        allow create: if isSignedIn() &&
+                         isValidId(pairId) &&
+                         isValidId(entryId) &&
+                         incoming().userId == request.auth.uid &&
+                         request.auth.uid in incoming().memberUids &&
+                         incoming().keys().hasAll(['userId', 'memberUids', 'amountMl', 'drinkType', 'dateEpochDay', 'loggedAtMillis', 'createdAt']) &&
+                         incoming().keys().hasOnly(['userId', 'memberUids', 'amountMl', 'drinkType', 'dateEpochDay', 'loggedAtMillis', 'createdAt']) &&
+                         incoming().createdAt is timestamp && incoming().createdAt <= request.time &&
+                         isValidSharedIntakeLog(incoming()) &&
+                         exists(/databases/$(database)/documents/pairings/$(pairId)) &&
+                         request.auth.uid in get(/databases/$(database)/documents/pairings/$(pairId)).data.memberUids &&
+                         incoming().memberUids == get(/databases/$(database)/documents/pairings/$(pairId)).data.memberUids;
+
+        allow update: if false;
+
+        allow delete: if isSignedIn() && isValidId(pairId) && isValidId(entryId) && existing().userId == request.auth.uid;
+      }
+    }
+  }
+}
