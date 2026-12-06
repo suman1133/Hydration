@@ -1,0 +1,79 @@
+<resources>
+    <string name="app_name">Dewdrop</string>
+
+    <!-- Navigation -->
+    <string name="nav_today">Today</string>
+    <string name="nav_history">History</string>
+    <string name="nav_settings">Settings</string>
+
+    <!-- Today Screen -->
+    <string name="today_subtitle">Daily Hydration</string>
+    <string name="streak_days_format">%1$d day streak</string>
+    <string name="goal_reached_badge">Daily Goal Reached</string>
+    <string name="remaining_to_goal_format">%1$s left to goal</string>
+    <string name="over_goal_format">+%1$s past goal</string>
+    <string name="of_goal_format">of %1$s goal</string>
+    <string name="quick_add_title">Quick Add</string>
+    <string name="custom_add_label">Custom</string>
+    <string name="today_log_title">Today\'s Log</string>
+    <string name="today_log_empty_title">No water logged yet today</string>
+    <string name="today_log_empty_subtitle">Tap any preset above or add a custom amount to start filling your vessel.</string>
+    <string name="entries_count_format">%1$d entries</string>
+    <string name="delete_entry_cd">Delete drink entry</string>
+    <string name="drink_icon_cd">Drink category icon</string>
+    <string name="bottle_cd">Water intake progress bottle at %1$d percent</string>
+    <string name="toggle_unit_cd">Switch volume unit</string>
+
+    <!-- Custom Sheet -->
+    <string name="custom_sheet_title">Log Custom Drink</string>
+    <string name="drink_type_label">Beverage</string>
+    <string name="amount_label">Amount</string>
+    <string name="add_drink_button">Add to Today</string>
+    <string name="cancel_button">Cancel</string>
+
+    <!-- Snackbars -->
+    <string name="snackbar_added_format">Added %1$s</string>
+    <string name="snackbar_deleted_format">Removed %1$s</string>
+    <string name="snackbar_undo">Undo</string>
+    <string name="snackbar_test_notification">Test reminder sent</string>
+
+    <!-- History Screen -->
+    <string name="history_title">Hydration History</string>
+    <string name="history_subtitle">Last 7 Days &amp; Streaks</string>
+    <string name="current_streak_label">Current Streak</string>
+    <string name="best_streak_label">Best Streak</string>
+    <string name="days_unit_format">%1$d days</string>
+    <string name="weekly_avg_label">7-Day Avg</string>
+    <string name="goals_met_label">Goals Met</string>
+    <string name="goals_met_format">%1$d / 7</string>
+    <string name="weekly_chart_title">Weekly Intake</string>
+    <string name="goal_line_label">Goal</string>
+    <string name="selected_day_entries_title">Day Breakdown</string>
+    <string name="selected_day_empty">No drinks recorded on this day.</string>
+
+    <!-- Settings Screen -->
+    <string name="settings_title">Preferences</string>
+    <string name="settings_subtitle">Goals, Units &amp; Reminders</string>
+    <string name="daily_goal_title">Daily Hydration Goal</string>
+    <string name="daily_goal_desc">Adjust your daily target. All progress bars and charts update immediately.</string>
+    <string name="unit_title">Volume Unit</string>
+    <string name="unit_desc">Switch seamlessly between milliliters and US fluid ounces.</string>
+    <string name="reminders_title">Hydration Reminders</string>
+    <string name="reminders_desc">Receive calm nudges during your active daytime hours.</string>
+    <string name="reminders_enable_label">Enable Scheduled Reminders</string>
+    <string name="reminders_interval_label">Reminder Interval</string>
+    <string name="reminders_window_label">Active Daytime Window</string>
+    <string name="reminders_start_label">From</string>
+    <string name="reminders_end_label">Until</string>
+    <string name="reminders_test_button">Send Test Notification</string>
+    <string name="notification_permission_denied">Notification permission was declined. Enable notifications in Android Settings or tap the switch again to allow.</string>
+    <string name="open_app_settings">App Settings</string>
+    <string name="time_picker_confirm">Set Time</string>
+
+    <!-- Notifications -->
+    <string name="notification_channel_name">Hydration Reminders</string>
+    <string name="notification_channel_desc">Periodic reminders to drink water during your active window.</string>
+    <string name="notification_title">Time for a sip of water</string>
+    <string name="notification_test_title">Dewdrop Reminder Test</string>
+    <string name="notification_body">Stay refreshed and log your next glass in Dewdrop.</string>
+</resources>

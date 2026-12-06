@@ -1,0 +1,6 @@
+{
+  "name": "Dewdrop",
+  "description": "Track your daily water intake with an animated wave bottle, progress bars, weekly trends, and gentle hydration reminders.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
