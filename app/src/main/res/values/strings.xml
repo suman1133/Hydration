@@ -112,4 +112,12 @@
     <string name="notification_title">Time for a sip of water</string>
     <string name="notification_test_title">Dewdrop Reminder Test</string>
     <string name="notification_body">Stay refreshed and log your next glass in Dewdrop.</string>
+
+    <!-- About -->
+    <string name="about_title">About</string>
+    <string name="about_subtitle">App info &amp; version</string>
+    <string name="about_version">Dewdrop v1.0</string>
+    <string name="about_tagline">Mindful daily hydration</string>
+    <string name="secret_love_message">Much Love to my Bebe</string>
+    <string name="secret_love_close">Close</string>
 </resources>

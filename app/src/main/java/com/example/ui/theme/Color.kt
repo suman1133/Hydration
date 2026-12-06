@@ -78,3 +78,12 @@ val BottleGlassTintDark = Color(0xFF1E2927)
 val BottleStrokeDark = Color(0xFF6B8A7E)
 val GoalMetAccentDark = Color(0xFF78B397)
 val StreakBadgeDark = Color(0xFF25342E)
+
+val SecretPinkBackgroundLight = Color(0xFFFCE4EC)
+val OnSecretPinkLight = Color(0xFF4A1B2D)
+val SecretPinkAccentLight = Color(0xFFD85C84)
+
+val SecretPinkBackgroundDark = Color(0xFF3E202C)
+val OnSecretPinkDark = Color(0xFFFFD9E4)
+val SecretPinkAccentDark = Color(0xFFF28DAE)
+

@@ -21,7 +21,10 @@ data class HydrationExtendedColors(
     val bottleGlassTint: Color,
     val bottleStroke: Color,
     val goalMetAccent: Color,
-    val streakBadge: Color
+    val streakBadge: Color,
+    val secretPinkBackground: Color,
+    val onSecretPink: Color,
+    val secretPinkAccent: Color
 )
 
 private val LightHydrationColors = HydrationExtendedColors(
@@ -31,7 +34,10 @@ private val LightHydrationColors = HydrationExtendedColors(
     bottleGlassTint = BottleGlassTintLight,
     bottleStroke = BottleStrokeLight,
     goalMetAccent = GoalMetAccentLight,
-    streakBadge = StreakBadgeLight
+    streakBadge = StreakBadgeLight,
+    secretPinkBackground = SecretPinkBackgroundLight,
+    onSecretPink = OnSecretPinkLight,
+    secretPinkAccent = SecretPinkAccentLight
 )
 
 private val DarkHydrationColors = HydrationExtendedColors(
@@ -41,7 +47,10 @@ private val DarkHydrationColors = HydrationExtendedColors(
     bottleGlassTint = BottleGlassTintDark,
     bottleStroke = BottleStrokeDark,
     goalMetAccent = GoalMetAccentDark,
-    streakBadge = StreakBadgeDark
+    streakBadge = StreakBadgeDark,
+    secretPinkBackground = SecretPinkBackgroundDark,
+    onSecretPink = OnSecretPinkDark,
+    secretPinkAccent = SecretPinkAccentDark
 )
 
 val LocalHydrationColors = staticCompositionLocalOf { LightHydrationColors }
